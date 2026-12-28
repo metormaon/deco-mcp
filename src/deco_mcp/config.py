@@ -1,5 +1,6 @@
 import os
 import re
+import ssl
 import subprocess
 from urllib.parse import urlparse
 
@@ -12,6 +13,22 @@ def host() -> str:
 
 def hostname() -> str:
     return urlparse(host()).hostname or host()
+
+
+def web_tls() -> ssl.SSLContext | bool:
+    """Trust only the certificate in DECO_CERT_FILE; without one, False: the Deco's self-signed one goes unverified."""
+    path = os.environ.get("DECO_CERT_FILE")
+    if not path:
+        return False
+    if urlparse(host()).scheme != "https":
+        raise RuntimeError("DECO_CERT_FILE is set, so DECO_HOST must start with https://.")
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False
+    try:
+        context.load_verify_locations(cafile=path)
+    except OSError as error:
+        raise RuntimeError(f"Could not load a PEM certificate from DECO_CERT_FILE ({path}).") from error
+    return context
 
 
 def allow_writes() -> bool:

@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 import secrets
+import ssl
 import string
 from typing import Any
 from urllib.parse import urlencode
@@ -75,9 +76,10 @@ class DecoWebClient:
     The Deco allows a single admin session and locks logins after repeated failures, so after a refused login no
     further attempt is made for the life of the process."""
 
-    def __init__(self, host: str, password: str, timeout: float = 15):
+    def __init__(self, host: str, password: str, verify: ssl.SSLContext | bool = False, timeout: float = 15):
         self._password = password
-        self._http = httpx2.AsyncClient(base_url=f"{host.rstrip('/')}/cgi-bin/luci/", verify=False, timeout=timeout)
+        base_url = f"{host.rstrip('/')}/cgi-bin/luci/"
+        self._http = httpx2.AsyncClient(base_url=base_url, verify=verify, timeout=timeout)
         self._lock = asyncio.Lock()
         self._session: Session | None = None
         self._stok = ""

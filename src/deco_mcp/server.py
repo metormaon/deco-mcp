@@ -43,6 +43,12 @@ def surface_errors(fn: Callable) -> Callable:
         except (DecoError, RuntimeError, ValueError) as error:
             raise ToolError(str(error)) from error
         except (httpx2.HTTPError, OSError) as error:
+            if "CERTIFICATE_VERIFY_FAILED" in str(error):
+                raise ToolError(
+                    f"The certificate from {config.hostname()} is not the one in DECO_CERT_FILE, so the password was "
+                    "not sent. A factory reset or firmware update may have changed it, or something may be "
+                    "intercepting the connection. Tell the user; don't replace the file without their agreement."
+                ) from error
             raise ToolError(f"Could not reach the Deco at {config.hostname()} ({type(error).__name__}).") from error
 
     return wrapper
