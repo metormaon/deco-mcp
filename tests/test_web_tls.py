@@ -20,7 +20,7 @@ from deco_mcp.web import DecoWebClient
 
 
 def write_self_signed(directory: str, name: str) -> tuple[str, str]:
-    """Both certificates carry the same subject, as an impostor's would."""
+    """Both certificates carry the same subject, as an impostor's would, and have expired, which a pin ignores."""
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "tplinkdeco.net")])
     now = datetime.now(UTC)
@@ -30,8 +30,8 @@ def write_self_signed(directory: str, name: str) -> tuple[str, str]:
         .issuer_name(subject)
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
-        .not_valid_before(now - timedelta(days=1))
-        .not_valid_after(now + timedelta(days=1))
+        .not_valid_before(now - timedelta(days=2))
+        .not_valid_after(now - timedelta(days=1))
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=False)
         .sign(key, hashes.SHA256())
     )

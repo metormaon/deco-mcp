@@ -5,6 +5,7 @@ import subprocess
 from urllib.parse import urlparse
 
 SECURITY = "/usr/bin/security"
+X509_V_FLAG_NO_CHECK_TIME = 0x200000  # OpenSSL flag that the ssl module does not expose
 
 
 def host() -> str:
@@ -24,6 +25,7 @@ def web_tls() -> ssl.SSLContext | bool:
         raise RuntimeError("DECO_CERT_FILE is set, so DECO_HOST must start with https://.")
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.check_hostname = False
+    context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN | X509_V_FLAG_NO_CHECK_TIME
     try:
         context.load_verify_locations(cafile=path)
     except OSError as error:
