@@ -22,6 +22,11 @@ WRONG_PASSWORD = -5002
 LOCKED_OUT = -5003
 SESSION_CONFLICT = -5001
 DEFAULT_DEVICE = {"device_mac": "default"}
+CERTIFICATE_CHANGED = (
+    "The Deco's certificate is not the one in DECO_CERT_FILE, so nothing was sent. A factory reset or firmware update "
+    "may have changed it, or something may be intercepting the connection. Tell the user; don't replace the file "
+    "without their agreement."
+)
 RESTART_HINT = "Fix the stored admin password, then restart the server; logins are not retried until then."
 
 
@@ -106,11 +111,11 @@ class DecoWebClient:
     async def _post(self, path: str, payload: dict, include_aes_key: bool = False) -> dict:
         url = f";stok={self._stok}/{path}"
         if path in UNENCRYPTED or self._session is None:
-            reply = await self._http.post(url, json=payload)
+            reply = await self._send(url, json=payload)
             check_status(reply, path)
             return reply.json()
         body = self._session.body(payload, include_aes_key)
-        reply = await self._http.post(url, content=body, headers={"Content-Type": "application/json"})
+        reply = await self._send(url, content=body, headers={"Content-Type": "application/json"})
         if reply.status_code in (401, 403):
             return {"error_code": "timeout"}
         check_status(reply, path)
@@ -118,6 +123,14 @@ class DecoWebClient:
         if isinstance(body.get("data"), str):
             return json.loads(self._session.decrypt(body["data"]))
         return body
+
+    async def _send(self, url: str, **request: Any) -> httpx2.Response:
+        try:
+            return await self._http.post(url, **request)
+        except httpx2.ConnectError as error:
+            if "CERTIFICATE_VERIFY_FAILED" not in str(error):
+                raise
+            raise DecoError(CERTIFICATE_CHANGED) from error
 
     async def _login(self) -> None:
         if self._rejected:

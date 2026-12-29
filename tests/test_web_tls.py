@@ -7,16 +7,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
-import httpx2
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
-from mcp.server.mcpserver.exceptions import ToolError
 
-from deco_mcp import config
-from deco_mcp.server import surface_errors
-from deco_mcp.web import DecoWebClient
+from deco_mcp import config, connections
+from deco_mcp.errors import DecoError
 
 
 def write_self_signed(directory: str, name: str) -> tuple[str, str]:
@@ -68,26 +65,26 @@ class PinnedCertificateTest(unittest.IsolatedAsyncioTestCase):
             await writer.drain()
         writer.close()
 
-    async def request_with(self, cert_file: str) -> None:
-        with mock.patch.dict(os.environ, {"DECO_HOST": self.host, "DECO_CERT_FILE": cert_file}):
-            client = DecoWebClient(self.host, "unused", config.web_tls())
+    async def call_with(self, cert_file: str) -> None:
+        env = {"DECO_HOST": self.host, "DECO_CERT_FILE": cert_file, "DECO_PASSWORD": "unused"}
+        connections.web.cache_clear()
+        self.addCleanup(connections.web.cache_clear)
+        with mock.patch.dict(os.environ, env):
+            client = connections.web()
         try:
-            await client._http.post("login")
+            await client.call("admin/network")
         finally:
             await client.close()
 
     async def test_the_pinned_certificate_is_accepted(self):
-        await self.request_with(self.cert)
+        with self.assertRaisesRegex(DecoError, "HTTP 503"):
+            await self.call_with(self.cert)
         self.assertEqual(len(self.requests), 1)
 
     async def test_any_other_certificate_is_refused_before_anything_is_sent(self):
-        with self.assertRaisesRegex(httpx2.ConnectError, "CERTIFICATE_VERIFY_FAILED"):
-            await self.request_with(self.other_cert)
+        with self.assertRaisesRegex(DecoError, "not the one in DECO_CERT_FILE"):
+            await self.call_with(self.other_cert)
         self.assertEqual(self.requests, [])
-
-    async def test_a_refused_certificate_is_explained_to_the_user(self):
-        with self.assertRaisesRegex(ToolError, "not the one in DECO_CERT_FILE"):
-            await surface_errors(self.request_with)(self.other_cert)
 
 
 class WebTlsConfigTest(unittest.TestCase):
