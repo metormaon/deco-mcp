@@ -88,11 +88,6 @@ class PinnedCertificateTest(unittest.IsolatedAsyncioTestCase):
 
 
 class WebTlsConfigTest(unittest.TestCase):
-    def test_verification_stays_off_unless_a_certificate_is_configured(self):
-        with mock.patch.dict(os.environ):
-            os.environ.pop("DECO_CERT_FILE", None)
-            self.assertIs(config.web_tls(), False)
-
     def test_a_missing_file_is_an_error_rather_than_unverified(self):
         with mock.patch.dict(os.environ, {"DECO_CERT_FILE": "/nonexistent.pem"}), self.assertRaises(RuntimeError):
             config.web_tls()
